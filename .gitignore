@@ -1,0 +1,19 @@
+# Compiled binaries & build artifacts
+build/
+dist/
+*.exe
+*.o
+*.obj
+
+# Backup nets & local benchmark / PGN / EPD outputs
+obsidian_pre_*.nnue
+bench/
+*.pgn
+*.epd
+*.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

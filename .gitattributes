@@ -1,0 +1,6 @@
+*.cpp text eol=lf
+*.hpp text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+Makefile text eol=lf
+*.ps1 text eol=crlf

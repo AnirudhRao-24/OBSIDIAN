@@ -1,0 +1,145 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: avx2
+            flags: -mavx2 -mfma -mbmi -mbmi2 -mpopcnt
+            can_test: true
+          - variant: avx512
+            flags: -mavx512f -mavx512bw -mavx512dq -mavx512vl -mbmi2 -mpopcnt
+            can_test: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build obsidian (Linux x64 ${{ matrix.variant }})
+        run: |
+          mkdir -p pkg/obsidian-linux-x64-${{ matrix.variant }} dist
+          g++ -O3 -std=c++20 ${{ matrix.flags }} -pthread -static-libgcc -static-libstdc++ -Wall -Wextra \
+            src/main.cpp src/bitboard.cpp src/board.cpp src/movegen.cpp src/nnue.cpp src/search.cpp src/uci.cpp \
+            -o pkg/obsidian-linux-x64-${{ matrix.variant }}/obsidian
+          cp obsidian.nnue README.md LICENSE pkg/obsidian-linux-x64-${{ matrix.variant }}/
+
+      - name: Smoke test (Linux x64 ${{ matrix.variant }})
+        run: |
+          if [ "${{ matrix.can_test }}" = "true" ] || grep -q avx512f /proc/cpuinfo; then
+            (cd pkg/obsidian-linux-x64-${{ matrix.variant }} && printf "uci\nisready\nposition startpos\neval\ngo perft 5\ngo depth 8\nquit\n" | ./obsidian)
+          else
+            echo "Runner lacks AVX-512; skipping execution smoke test."
+          fi
+
+      - name: Archive Linux bundle
+        run: |
+          tar -czf dist/obsidian-linux-x64-${{ matrix.variant }}.tar.gz -C pkg obsidian-linux-x64-${{ matrix.variant }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-linux-x64-${{ matrix.variant }}
+          path: dist/obsidian-linux-x64-${{ matrix.variant }}.tar.gz
+
+  build-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: avx2
+            flags: -mavx2 -mfma -mbmi -mbmi2 -mpopcnt
+            can_test: true
+          - variant: avx512
+            flags: -mavx512f -mavx512bw -mavx512dq -mavx512vl -mbmi2 -mpopcnt
+            can_test: false
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build obsidian.exe (Windows x64 ${{ matrix.variant }})
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "pkg\obsidian-windows-x64-${{ matrix.variant }}", "dist" | Out-Null
+          $flags = "-O3 -std=c++20 ${{ matrix.flags }} -pthread -static -Wall -Wextra".Split(" ", [System.StringSplitOptions]::RemoveEmptyEntries)
+          $srcs = @("src/main.cpp", "src/bitboard.cpp", "src/board.cpp", "src/movegen.cpp", "src/nnue.cpp", "src/search.cpp", "src/uci.cpp")
+          & g++ @flags @srcs -o "pkg\obsidian-windows-x64-${{ matrix.variant }}\obsidian.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item "obsidian.nnue", "README.md", "LICENSE" "pkg\obsidian-windows-x64-${{ matrix.variant }}\"
+
+      - name: Smoke test (Windows x64 ${{ matrix.variant }})
+        shell: pwsh
+        run: |
+          if ("${{ matrix.can_test }}" -eq "true") {
+            Push-Location "pkg\obsidian-windows-x64-${{ matrix.variant }}"
+            @("uci", "isready", "position startpos", "eval", "go perft 5", "go depth 8", "quit") | & ".\obsidian.exe"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Pop-Location
+          } else {
+            Write-Host "Runner may lack AVX-512; skipping execution smoke test."
+          }
+
+      - name: Archive Windows bundle
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "pkg\obsidian-windows-x64-${{ matrix.variant }}" -DestinationPath "dist\obsidian-windows-x64-${{ matrix.variant }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-windows-x64-${{ matrix.variant }}
+          path: dist/obsidian-windows-x64-${{ matrix.variant }}.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build obsidian (macOS arm64)
+        run: |
+          mkdir -p pkg/obsidian-macos-arm64 dist
+          clang++ -O3 -std=c++20 -mcpu=apple-m1 -pthread -Wall -Wextra \
+            src/main.cpp src/bitboard.cpp src/board.cpp src/movegen.cpp src/nnue.cpp src/search.cpp src/uci.cpp \
+            -o pkg/obsidian-macos-arm64/obsidian
+          cp obsidian.nnue README.md LICENSE pkg/obsidian-macos-arm64/
+
+      - name: Smoke test (macOS arm64)
+        run: |
+          (cd pkg/obsidian-macos-arm64 && printf "uci\nisready\nposition startpos\neval\ngo perft 5\ngo depth 8\nquit\n" | ./obsidian)
+
+      - name: Archive macOS bundle
+        run: |
+          tar -czf dist/obsidian-macos-arm64.tar.gz -C pkg obsidian-macos-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-macos-arm64
+          path: dist/obsidian-macos-arm64.tar.gz
+
+  release:
+    needs: [build-linux, build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Stage NNUE asset
+        run: cp obsidian.nnue dist/obsidian.nnue
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
