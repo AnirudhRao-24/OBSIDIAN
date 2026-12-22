@@ -1,5 +1,6 @@
 *.cpp text eol=lf
 *.hpp text eol=lf
+*.S text eol=lf
 *.md text eol=lf
 *.yml text eol=lf
 Makefile text eol=lf

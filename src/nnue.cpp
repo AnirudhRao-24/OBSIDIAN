@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <istream>
+#include <streambuf>
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__) || defined(__AVX2__) || defined(__AVX512F__)
 #include <immintrin.h>
 #endif
@@ -323,29 +325,19 @@ static bool read_f32_le(std::istream& in, float& out) {
     return true;
 }
 
-bool init_default(const std::string& exeDir) {
-    if (Loaded) return true;
-    std::vector<std::string> candidates = {
-        "obsidian.nnue",
-        "nnue/obsidian.nnue",
-        "anvyrx.nnue",
-        "chess_v3.nnue"
-    };
-    if (!exeDir.empty()) {
-        candidates.insert(candidates.begin(), exeDir + "/obsidian.nnue");
-        candidates.insert(candidates.begin() + 1, exeDir + "/anvyrx.nnue");
-    }
-    for (const auto& c : candidates) {
-        if (load_from_file(c)) return true;
-    }
-    return false;
-}
+#ifdef EMBED_NNUE
+extern "C" const unsigned char gEmbeddedNnueData[];
+extern "C" const std::size_t gEmbeddedNnueSize;
 
-bool load_from_file(const std::string& path) {
-    if (path.empty()) return false;
-    std::ifstream in(path, std::ios::binary);
-    if (!in) return false;
+struct MemBuf : std::streambuf {
+    MemBuf(const char* begin, std::size_t size) {
+        char* p = const_cast<char*>(begin);
+        setg(p, p, p + size);
+    }
+};
+#endif
 
+static bool load_from_stream(std::istream& in, const std::string& label) {
     char magic[4]{};
     if (!in.read(magic, 4)) return false;
 
@@ -390,7 +382,7 @@ bool load_from_file(const std::string& path) {
         outBias = newOutB;
         outWeightFitsI8 = fitsI8;
         NetVersion = 3;
-        LoadedName = path;
+        LoadedName = label;
         Loaded = true;
         return true;
     }
@@ -450,12 +442,44 @@ bool load_from_file(const std::string& path) {
         cv4nW3 = std::move(newW3);
         cv4nB3 = newB3;
         NetVersion = 4;
-        LoadedName = path;
+        LoadedName = label;
         Loaded = true;
         return true;
     }
 
     return false;
+}
+
+bool init_default(const std::string& exeDir) {
+    if (Loaded) return true;
+    std::vector<std::string> candidates = {
+        "obsidian.nnue",
+        "nnue/obsidian.nnue",
+        "anvyrx.nnue",
+        "chess_v3.nnue"
+    };
+    if (!exeDir.empty()) {
+        candidates.insert(candidates.begin(), exeDir + "/obsidian.nnue");
+        candidates.insert(candidates.begin() + 1, exeDir + "/anvyrx.nnue");
+    }
+    for (const auto& c : candidates) {
+        if (load_from_file(c)) return true;
+    }
+#ifdef EMBED_NNUE
+    {
+        MemBuf mb(reinterpret_cast<const char*>(gEmbeddedNnueData), gEmbeddedNnueSize);
+        std::istream in(&mb);
+        if (load_from_stream(in, "<embedded>")) return true;
+    }
+#endif
+    return false;
+}
+
+bool load_from_file(const std::string& path) {
+    if (path.empty()) return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    return load_from_stream(in, path);
 }
 
 int feature_index(int persp, int bucketHmCode, int piece, int sq) {
