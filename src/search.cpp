@@ -20,10 +20,6 @@ namespace Search {
 static constexpr int TT_MOVE_SCORE   = 10'000'000;
 static constexpr int GOOD_CAP_BASE   =  2'000'000;
 static constexpr int PROMO_BASE      =  1'500'000;
-static constexpr int KILLER_1_SCORE  =    900'000;
-static constexpr int KILLER_2_SCORE  =    800'000;
-static constexpr int COUNTERMOVE_SC  =    700'000;
-static constexpr int BAD_CAP_BASE    =   -500'000;
 static constexpr int MAX_HISTORY     =     32'768;
 static constexpr int MAX_CAP_HISTORY =     32'768;
 
@@ -36,6 +32,7 @@ static constexpr int PAWN_HIST_MASK  =     PAWN_HIST_SIZE - 1;
 
 static constexpr int EVAL_HASH_SIZE  = 1 << 18;
 static constexpr int EVAL_HASH_MASK  = EVAL_HASH_SIZE - 1;
+static constexpr int EVAL_NONE       = -32001;
 
 static constexpr int MP_TT         = 0;
 static constexpr int MP_CAP_INIT   = 1;
@@ -661,7 +658,7 @@ int Worker::negamax(int depth, int alpha, int beta, int ply, bool isPv, bool cut
     bool ttHit = (excMove == MOVE_NONE) && gTT->probe(board.zobristKey, tte);
     Move ttMove = ttHit ? tte.move : MOVE_NONE;
     int ttScore = ttHit ? TranspositionTable::score_from_tt(tte.score, ply) : 0;
-    int ttEval = ttHit ? tte.eval : -INF;
+    int ttEval = ttHit ? tte.eval : EVAL_NONE;
     int ttDepth = ttHit ? tte.depth : -1;
     U8 ttBound = ttHit ? tte.bound() : BOUND_NONE;
     bool ttPv = isPv || (ttHit && tte.is_pv());
@@ -677,11 +674,11 @@ int Worker::negamax(int depth, int alpha, int beta, int ply, bool isPv, bool cut
     int rawStaticEval;
     int staticEval;
     if (inCheck) {
-        rawStaticEval = -INF;
+        rawStaticEval = EVAL_NONE;
         staticEval = -INF;
         staticEvalStack[ply] = -INF;
     } else {
-        if (ttHit && ttEval > -INF + 1000) {
+        if (ttHit && ttEval != EVAL_NONE) {
             rawStaticEval = ttEval;
         } else {
             rawStaticEval = eval_static(ply);
@@ -933,7 +930,9 @@ int Worker::negamax(int depth, int alpha, int beta, int ply, bool isPv, bool cut
 
             score = -negamax(newDepth - reduction, -alpha - 1, -alpha, ply + 1, false, true);
             if (!should_abort() && reduction > 0 && score > alpha) {
-                int reDepth = newDepth + ((score > bestScore + tuneLmrDeeper && newDepth + 1 < MAX_DEPTH) ? 1 : 0);
+                bool doDeeper = (score > bestScore + tuneLmrDeeper) && (newDepth + 1 < MAX_DEPTH);
+                bool doShallower = (score < bestScore + newDepth) && (newDepth > 1);
+                int reDepth = newDepth + (doDeeper ? 1 : (doShallower ? -1 : 0));
                 score = -negamax(reDepth, -alpha - 1, -alpha, ply + 1, false, !cutNode);
             }
             if (isPv && !should_abort() && score > alpha && score < beta) {
@@ -958,8 +957,9 @@ int Worker::negamax(int depth, int alpha, int beta, int ply, bool isPv, bool cut
             if (score > alpha) {
                 alpha = score;
                 if (alpha >= beta) {
-                    if (!isTactical) update_quiet_stats(ply, move, quietsTried, quietTriedCount, effectiveDepth);
-                    else if (isCap) update_cap_stats(move, capsTried, capTriedCount, effectiveDepth);
+                    int bonusDepth = effectiveDepth + ((!inCheck && (staticEval <= origAlpha || bestScore >= beta + 100)) ? 1 : 0);
+                    if (!isTactical) update_quiet_stats(ply, move, quietsTried, quietTriedCount, bonusDepth);
+                    else if (isCap) update_cap_stats(move, capsTried, capTriedCount, bonusDepth);
                     break;
                 }
             }
@@ -1014,13 +1014,13 @@ int Worker::quiescence(int alpha, int beta, int ply, bool isPv) {
     }
 
     int sideIdx = board.whiteToMove ? WHITE : BLACK;
-    int rawEval = -INF;
+    int rawEval = EVAL_NONE;
     int standPat = 0;
     int bestScore = -INF;
     int origAlpha = alpha;
 
     if (!inCheck) {
-        rawEval = (ttHit && tte.eval > -INF + 1000) ? tte.eval : eval_static(ply);
+        rawEval = (ttHit && tte.eval != EVAL_NONE) ? tte.eval : eval_static(ply);
         standPat = correct_static_eval(sideIdx, ply, rawEval);
         if (standPat >= beta) return standPat;
         if (standPat > alpha) alpha = standPat;

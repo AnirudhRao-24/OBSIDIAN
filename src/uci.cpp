@@ -17,7 +17,7 @@
 
 namespace obsidian {
 
-static constexpr const char* ENGINE_NAME   = "OBSIDIAN v4.0";
+static constexpr const char* ENGINE_NAME   = "OBSIDIAN v4.1";
 static constexpr const char* ENGINE_AUTHOR = "Anirudh";
 
 static std::string dirname_of(const std::string& p) {
