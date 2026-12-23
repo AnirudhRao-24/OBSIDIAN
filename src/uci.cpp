@@ -17,7 +17,7 @@
 
 namespace obsidian {
 
-static constexpr const char* ENGINE_NAME   = "OBSIDIAN v4.1";
+static constexpr const char* ENGINE_NAME   = "OBSIDIAN v4.1.1";
 static constexpr const char* ENGINE_AUTHOR = "Anirudh";
 
 static std::string dirname_of(const std::string& p) {
@@ -161,13 +161,23 @@ void Uci::loop() {
                     I64 inc = board_.whiteToMove ? winc : binc;
                     if (rem < 0) rem = 1000;
                     I64 overhead = moveOverheadMs_;
-                    if (rem < 1000) overhead = std::max<I64>(overhead, 75);
-                    I64 usable = std::max<I64>(5, rem - overhead);
-                    int div = (movestogo > 0) ? std::min(movestogo, 30) : 20;
-                    I64 base = rem / div + (inc * 3) / 4;
-                    if (base < 15) base = std::min<I64>(usable, std::max<I64>(10, rem / 2));
-                    lim.hardLimitMs = std::min<I64>(usable, std::max<I64>(5, std::min<I64>(rem / 3 + inc, (base * 22) / 10)));
-                    lim.softLimitMs = std::min<I64>(lim.hardLimitMs, std::max<I64>(5, (base * 80) / 100));
+                    if (inc == 0 && movestogo <= 0) {
+                        if (rem < 1500) overhead = std::max<I64>(overhead, 100);
+                        I64 usable = std::max<I64>(5, rem - overhead);
+                        I64 base = usable / 36;
+                        if (base < 15) base = std::min<I64>(usable, std::max<I64>(5, usable / 8));
+                        I64 maxHard = (rem < 3000) ? std::max<I64>(5, usable / 8) : std::max<I64>(5, usable / 6);
+                        lim.hardLimitMs = std::min<I64>(usable, std::max<I64>(5, std::min<I64>(maxHard, (base * 22) / 10)));
+                        lim.softLimitMs = std::min<I64>(lim.hardLimitMs, std::max<I64>(5, (base * 80) / 100));
+                    } else {
+                        if (rem < 1000) overhead = std::max<I64>(overhead, 75);
+                        I64 usable = std::max<I64>(5, rem - overhead);
+                        int div = (movestogo > 0) ? std::min(movestogo, 30) : 20;
+                        I64 base = rem / div + (inc * 3) / 4;
+                        if (base < 15) base = std::min<I64>(usable, std::max<I64>(10, rem / 2));
+                        lim.hardLimitMs = std::min<I64>(usable, std::max<I64>(5, std::min<I64>(rem / 3 + inc, (base * 22) / 10)));
+                        lim.softLimitMs = std::min<I64>(lim.hardLimitMs, std::max<I64>(5, (base * 80) / 100));
+                    }
                 } else if (maxNodes != ~0ULL) {
                     lim.maxDepth = (depth > 0) ? depth : MAX_DEPTH;
                     lim.maxNodes = maxNodes;
