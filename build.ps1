@@ -54,18 +54,18 @@ if ($Lto) {
 }
 
 if ($Pgo) {
-    $ProfDir = Join-Path $env:TEMP ("obsidian_pgo_" + [guid]::NewGuid().ToString("N"))
+    $ProfDir = Join-Path $env:TEMP ("pyrox_pgo_" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force -Path $ProfDir | Out-Null
     try {
         $GenFlags = $BaseFlags + @("-fprofile-generate=$ProfDir")
         Write-Host "Building PGO instrumentation binary with $Compiler ($($ArchFlags -join ' '))..."
-        & $Compiler @GenFlags @Srcs -o "obsidian.exe"
+        & $Compiler @GenFlags @Srcs -o "pyrox.exe"
         if ($LASTEXITCODE -ne 0) { throw "PGO generate build failed with exit code $LASTEXITCODE" }
 
         Write-Host "Collecting PGO profile..."
-        & ".\obsidian.exe" bench | Out-Null
+        & ".\pyrox.exe" bench | Out-Null
         $psi = New-Object System.Diagnostics.ProcessStartInfo
-        $psi.FileName = (Join-Path $Root "obsidian.exe")
+        $psi.FileName = (Join-Path $Root "pyrox.exe")
         $psi.WorkingDirectory = $Root
         $psi.RedirectStandardInput = $true
         $psi.RedirectStandardOutput = $true
@@ -90,19 +90,19 @@ if ($Pgo) {
         $proc.WaitForExit()
 
         $UseFlags = $BaseFlags + @("-fprofile-use=$ProfDir", "-fprofile-correction")
-        Write-Host "Building PGO-optimized obsidian.exe..."
-        & $Compiler @UseFlags @Srcs -o "obsidian.exe"
+        Write-Host "Building PGO-optimized pyrox.exe..."
+        & $Compiler @UseFlags @Srcs -o "pyrox.exe"
         if ($LASTEXITCODE -ne 0) { throw "PGO use build failed with exit code $LASTEXITCODE" }
     } finally {
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $ProfDir
     }
 } else {
-    Write-Host "Building obsidian.exe with $Compiler ($($ArchFlags -join ' '))..."
-    & $Compiler @BaseFlags @Srcs -o "obsidian.exe"
+    Write-Host "Building pyrox.exe with $Compiler ($($ArchFlags -join ' '))..."
+    & $Compiler @BaseFlags @Srcs -o "pyrox.exe"
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed with exit code $LASTEXITCODE" }
 }
 
-Write-Host "Build succeeded: $Root\obsidian.exe"
+Write-Host "Build succeeded: $Root\pyrox.exe"
 if ($RunBench) {
-    & ".\obsidian.exe" bench
+    & ".\pyrox.exe" bench
 }

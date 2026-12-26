@@ -5,7 +5,7 @@
     .globl _gEmbeddedNnueSize
     .p2align 4
 _gEmbeddedNnueData:
-    .incbin "obsidian.nnue"
+    .incbin "pyrox.nnue"
 _gEmbeddedNnueEnd:
     .p2align 3
 _gEmbeddedNnueSize:
@@ -16,7 +16,7 @@ _gEmbeddedNnueSize:
     .globl gEmbeddedNnueSize
     .p2align 4
 gEmbeddedNnueData:
-    .incbin "obsidian.nnue"
+    .incbin "pyrox.nnue"
 gEmbeddedNnueEnd:
     .p2align 3
 gEmbeddedNnueSize:

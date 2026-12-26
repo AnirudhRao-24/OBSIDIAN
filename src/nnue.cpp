@@ -453,14 +453,17 @@ static bool load_from_stream(std::istream& in, const std::string& label) {
 bool init_default(const std::string& exeDir) {
     if (Loaded) return true;
     std::vector<std::string> candidates = {
+        "pyrox.nnue",
+        "nnue/pyrox.nnue",
         "obsidian.nnue",
         "nnue/obsidian.nnue",
         "anvyrx.nnue",
         "chess_v3.nnue"
     };
     if (!exeDir.empty()) {
-        candidates.insert(candidates.begin(), exeDir + "/obsidian.nnue");
-        candidates.insert(candidates.begin() + 1, exeDir + "/anvyrx.nnue");
+        candidates.insert(candidates.begin(), exeDir + "/pyrox.nnue");
+        candidates.insert(candidates.begin() + 1, exeDir + "/obsidian.nnue");
+        candidates.insert(candidates.begin() + 2, exeDir + "/anvyrx.nnue");
     }
     for (const auto& c : candidates) {
         if (load_from_file(c)) return true;

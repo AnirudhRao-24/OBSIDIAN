@@ -16,28 +16,28 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            name: obsidian-linux-x64
-            file: obsidian-linux-x64
+            name: pyrox-linux-x64
+            file: pyrox-linux-x64
             flags: -mavx2 -mfma -mbmi -mbmi2 -mpopcnt
             can_test: true
           - os: ubuntu-latest
-            name: obsidian-linux-x64-avx512
-            file: obsidian-linux-x64-avx512
+            name: pyrox-linux-x64-avx512
+            file: pyrox-linux-x64-avx512
             flags: -mavx512f -mavx512bw -mavx512dq -mavx512vl -mbmi2 -mpopcnt
             can_test: false
           - os: windows-latest
-            name: obsidian-windows-x64
-            file: obsidian-windows-x64.exe
+            name: pyrox-windows-x64
+            file: pyrox-windows-x64.exe
             flags: -mavx2 -mfma -mbmi -mbmi2 -mpopcnt
             can_test: true
           - os: windows-latest
-            name: obsidian-windows-x64-avx512
-            file: obsidian-windows-x64-avx512.exe
+            name: pyrox-windows-x64-avx512
+            file: pyrox-windows-x64-avx512.exe
             flags: -mavx512f -mavx512bw -mavx512dq -mavx512vl -mbmi2 -mpopcnt
             can_test: false
           - os: macos-latest
-            name: obsidian-macos-arm64
-            file: obsidian-macos-arm64
+            name: pyrox-macos-arm64
+            file: pyrox-macos-arm64
             flags: -mcpu=apple-m1
             can_test: true
     runs-on: ${{ matrix.os }}
@@ -75,8 +75,8 @@ jobs:
         run: |
           if [ "${{ matrix.can_test }}" = "true" ] || grep -q avx512f /proc/cpuinfo 2>/dev/null; then
             EXE="$PWD/dist/${{ matrix.file }}"
-            mkdir -p /tmp/obsidian_smoke
-            (cd /tmp/obsidian_smoke && printf "uci\nisready\nposition startpos\neval\ngo perft 5\ngo depth 8\nquit\n" | "$EXE")
+            mkdir -p /tmp/pyrox_smoke
+            (cd /tmp/pyrox_smoke && printf "uci\nisready\nposition startpos\neval\ngo perft 5\ngo depth 8\nquit\n" | "$EXE")
           else
             echo "Runner lacks AVX-512; skipping execution smoke test."
           fi
@@ -87,7 +87,7 @@ jobs:
         run: |
           if ("${{ matrix.can_test }}" -eq "true") {
             $exe = Resolve-Path "dist\${{ matrix.file }}"
-            $tmp = Join-Path $env:TEMP "obsidian_smoke"
+            $tmp = Join-Path $env:TEMP "pyrox_smoke"
             New-Item -ItemType Directory -Force -Path $tmp | Out-Null
             Push-Location $tmp
             @("uci", "isready", "position startpos", "eval", "go perft 5", "go depth 8", "quit") | & $exe
@@ -115,7 +115,7 @@ jobs:
           merge-multiple: true
 
       - name: Stage standalone NNUE asset
-        run: cp obsidian.nnue dist/obsidian.nnue
+        run: cp pyrox.nnue dist/pyrox.nnue
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

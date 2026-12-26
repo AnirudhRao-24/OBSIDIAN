@@ -5,9 +5,9 @@ LDFLAGS  ?= -pthread -static
 SRCS = src/main.cpp src/bitboard.cpp src/board.cpp src/movegen.cpp src/nnue.cpp src/search.cpp src/uci.cpp
 
 ifeq ($(OS),Windows_NT)
-EXE ?= obsidian.exe
+EXE ?= pyrox.exe
 else
-EXE ?= obsidian
+EXE ?= pyrox
 endif
 
 all: $(EXE)

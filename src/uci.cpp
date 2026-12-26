@@ -17,7 +17,7 @@
 
 namespace obsidian {
 
-static constexpr const char* ENGINE_NAME   = "OBSIDIAN v4.1.1";
+static constexpr const char* ENGINE_NAME   = "Pyrox v4.1.2";
 static constexpr const char* ENGINE_AUTHOR = "Anirudh";
 
 static std::string dirname_of(const std::string& p) {
@@ -72,7 +72,7 @@ void Uci::loop() {
                       << "id author " << ENGINE_AUTHOR << "\n"
                       << "option name Hash type spin default 64 min 1 max 4096\n"
                       << "option name Threads type spin default 1 min 1 max 64\n"
-                      << "option name EvalFile type string default obsidian.nnue\n"
+                      << "option name EvalFile type string default pyrox.nnue\n"
                       << "option name UseNNUE type check default true\n"
                       << "option name Move Overhead type spin default 50 min 0 max 5000\n"
                       << "option name Clear Hash type button\n"
@@ -236,7 +236,8 @@ void Uci::handle_setoption(const std::string& line) {
 
     if (low.find("name evalfile") != std::string::npos) {
         if (Nnue::load_from_file(valStr) ||
-            (valStr == "obsidian.nnue" && !exeDir_.empty() && Nnue::load_from_file(exeDir_ + "/obsidian.nnue"))) {
+            ((valStr == "pyrox.nnue" || valStr == "obsidian.nnue") && !exeDir_.empty() &&
+             (Nnue::load_from_file(exeDir_ + "/pyrox.nnue") || Nnue::load_from_file(exeDir_ + "/obsidian.nnue")))) {
             Search::clear_hash();
         } else {
             std::cout << "info string Failed to load EvalFile: " << valStr << "\n" << std::flush;
